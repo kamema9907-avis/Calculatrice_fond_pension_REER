@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculatrice de Rentes - Fonds de Pension</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --panel-border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent-primary: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --accent-success: #10b981;
+            --accent-warning: #f59e0b;
+            --accent-danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: radial-gradient(circle at top left, #1e293b, var(--bg-color));
+            color: var(--text-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2vh 2vw;
+        }
+
+        .app-container {
+            display: grid;
+            grid-template-columns: 360px 1fr;
+            gap: 24px;
+            width: 100%;
+            max-width: 1400px;
+            height: 100%;
+            max-height: 900px;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow-y: auto;
+        }
+        
+        /* Cacher la scrollbar mais garder le scroll si jamais ça déborde sur petit écran */
+        .panel::-webkit-scrollbar { width: 6px; }
+        .panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+
+        .header-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            margin-bottom: 16px;
+            background: linear-gradient(to right, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .form-group { margin-bottom: 12px; }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .form-control {
+            width: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid var(--panel-border);
+            color: var(--text-main);
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+        
+        .input-row { display: flex; gap: 12px; }
+        .input-row > div { flex: 1; }
+
+        .btn-calculate {
+            margin-top: auto;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 14px 0 var(--accent-glow);
+            width: 100%;
+        }
+
+        .btn-calculate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px 0 var(--accent-glow);
+        }
+
+        /* Checkbox custom styles */
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            text-transform: none !important;
+            color: var(--text-main) !important;
+            font-weight: 400 !important;
+            font-size: 0.9rem !important;
+            letter-spacing: normal !important;
+        }
+        .checkbox-label input { margin-right: 8px; transform: scale(1.1); }
+
+        /* Results Styles */
+        .results-panel { display: flex; flex-direction: column; overflow-y: auto; }
+
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            background: rgba(15, 23, 42, 0.4);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .card-title { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 600; margin-bottom: 6px; }
+        .card-value { font-size: 1.5rem; font-weight: 800; color: var(--text-main); }
+        .card-value.net { color: var(--accent-success); }
+        .card-value.danger { color: var(--accent-danger); font-size: 1.1rem; }
+
+        .timeline-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; flex: 1; min-height: 0; transition: all 0.3s ease; }
+
+        .timeline-phase {
+            background: rgba(255, 255, 255, 0.03);
+            border-top: 4px solid var(--panel-border);
+            border-radius: 12px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .timeline-phase.active-phase { border-top-color: var(--accent-primary); background: rgba(59, 130, 246, 0.05); }
+
+        .phase-title {
+            font-size: 1rem; font-weight: 600; margin-bottom: 12px; color: #e2e8f0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+
+        .phase-badge { font-size: 0.65rem; background: rgba(255,255,255,0.1); padding: 2px 6px; border-radius: 8px; }
+        .breakdown-list { list-style: none; flex: 1; }
+        .breakdown-item { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 0.85rem; border-bottom: 1px dashed rgba(255,255,255,0.05); padding-bottom: 3px; }
+        .breakdown-item span:last-child { font-weight: 600; }
+        .breakdown-item.govt-income { color: #a78bfa; }
+
+        .phase-total { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; font-weight: 800; font-size: 1.05rem; }
+        .phase-net { margin-top: 4px; display: flex; justify-content: space-between; font-weight: 600; font-size: 0.95rem; color: var(--accent-success); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-in { animation: fadeIn 0.4s ease-out forwards; }
+
+        /* Adaptabilité pour téléphones (iPhone) et petites tablettes */
+        @media (max-width: 950px) {
+            body {
+                height: auto;
+                overflow: auto; /* Réactive le défilement (scroll) */
+                display: block;
+                padding: 16px;
+            }
+            .app-container {
+                display: flex;
+                flex-direction: column;
+                height: auto;
+                max-height: none;
+                gap: 16px;
+            }
+            .panel {
+                overflow-y: visible;
+            }
+            .timeline-grid {
+                grid-template-columns: 1fr; /* Superpose les 3 phases à la verticale */
+            }
+        }
+        
+        @media (max-width: 600px) {
+            .summary-cards {
+                grid-template-columns: 1fr; /* Superpose les cartes de résumé à la verticale */
+            }
+            .input-row {
+                flex-direction: column; /* Superpose les champs qui étaient côte à côte */
+                gap: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Panneau de saisie -->
+        <div class="panel">
+            <div class="header-title">Paramètres du Travailleur</div>
+            
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Âge (Années)</label>
+                    <input type="number" id="in_age_years" class="form-control" value="58" min="50" max="75">
+                </div>
+                <div class="form-group">
+                    <label>Âge (Mois)</label>
+                    <input type="number" id="in_age_months" class="form-control" value="0" min="0" max="11">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div class="form-group">
+                    <label title="Sert à l'éligibilité (ex: Règle 58/32)">Ancienneté (Éligibilité)</label>
+                    <input type="number" id="in_service" class="form-control" value="32" min="0" step="0.5">
+                </div>
+                <div class="form-group">
+                    <label title="Sert au calcul monétaire de la rente">Années reconnues (Calcul)</label>
+                    <input type="number" id="in_service_reconnu" class="form-control" value="32" min="0" step="0.5">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Rente ($/an de service)</label>
+                    <input type="number" id="in_base_rate" class="form-control" value="63" min="0">
+                </div>
+                <div class="form-group">
+                    <label>Impôt estimé (%)</label>
+                    <input type="number" id="in_tax_rate" class="form-control" value="26.11" min="0" max="100" step="0.1">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div class="form-group">
+                    <label title="Sert au calcul du Pont RRQ">Max Mensuel RRQ (Pont)</label>
+                    <input type="number" id="in_rrq_max" class="form-control" value="1507.65" min="0" oninput="calculate()">
+                </div>
+                <div class="form-group">
+                    <label title="Sert au calcul de votre rente gouvernementale">Votre RRQ acquise ($)</label>
+                    <input type="number" id="in_rrq_65_estim" class="form-control" value="1000" min="0" oninput="calculate()">
+                </div>
+            </div>
+
+            <!-- NOUVELLE SECTION : Compensations gouvernementales -->
+            <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--panel-border);">
+                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">
+                    Revenus Gouvernementaux
+                </label>
+                
+                <!-- RRQ -->
+                <div style="margin-bottom: 8px;">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="chk_rrq_60" onchange="toggleInputs()"> 
+                        Demander la RRQ entre 60 et 72 ans
+                    </label>
+                    <div id="rrq_input_container" style="display: none; margin-top: 6px; margin-left: 24px;">
+                        <div style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Âge de la demande (60 à 72)</label>
+                            <input type="number" id="in_rrq_age" class="form-control" value="60" min="60" max="72" step="0.5" style="padding: 4px 8px; font-size:0.85rem;" oninput="updateRRQPercent()">
+                        </div>
+
+                        <div>
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">% conservé calculé automatiquement</label>
+                            <input type="number" id="in_rrq_percent" class="form-control" value="64" readonly style="padding: 4px 8px; font-size:0.85rem; background: rgba(0,0,0,0.2); color: #a78bfa; font-weight: 600;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SV -->
+                <div>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="chk_sv_65" onchange="toggleInputs()"> 
+                        Demander la SV (65 à 70 ans)
+                    </label>
+                    <div id="sv_input_container" style="display: none; margin-top: 6px; margin-left: 24px;">
+                        <div style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Âge de la demande (65 à 70)</label>
+                            <input type="number" id="in_sv_age" class="form-control" value="65" min="65" max="70" step="0.5" style="padding: 4px 8px; font-size:0.85rem;" oninput="updateSVPercent()">
+                        </div>
+                        <div style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Montant SV à 65 ans ($/mois)</label>
+                            <input type="number" id="in_sv_amount" class="form-control" value="743.05" min="0" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">% conservé calculé automatiquement</label>
+                            <input type="number" id="in_sv_percent" class="form-control" value="100" readonly style="padding: 4px 8px; font-size:0.85rem; background: rgba(0,0,0,0.2); color: #a78bfa; font-weight: 600;">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- REER -->
+                <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--panel-border);">
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">
+                        Revenus de Placements
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="chk_reer" onchange="toggleInputs()"> 
+                        Intégrer des retraits REER
+                    </label>
+                    <div id="reer_input_container" style="display: none; margin-top: 6px; margin-left: 24px;">
+                        <div class="input-row" style="margin-bottom: 6px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px;">Capital initial ($)</label>
+                                <input type="number" id="in_reer_capital" class="form-control" value="100000" min="0" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px;">Rendement (%)</label>
+                                <input type="number" id="in_reer_return" class="form-control" value="5.0" min="0" step="0.1" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Stratégie de décaissement</label>
+                            <select id="sel_reer_strategy" class="form-control" style="padding: 4px 8px; font-size:0.85rem;" onchange="toggleReerStrategy()">
+                                <option value="epuisement">Épuiser le capital à un âge précis</option>
+                                <option value="fixe">Retrait d'un montant fixe</option>
+                            </select>
+                        </div>
+                        <div id="reer_strategy_epuisement" style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Âge d'épuisement visé</label>
+                            <input type="number" id="in_reer_target_age" class="form-control" value="85" min="60" max="110" step="1" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                        </div>
+                        <div id="reer_strategy_fixe" style="display: none; margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Montant de retrait annuel ($)</label>
+                            <input type="number" id="in_reer_fixed_amount" class="form-control" value="12000" min="0" step="100" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn-calculate" onclick="calculate()" style="margin-top: 16px;">Calculer les Rentes</button>
+        </div>
+
+        <!-- Panneau des résultats -->
+        <div class="panel results-panel">
+            <div class="header-title" style="margin-bottom: 16px;">Tableau de Bord des Rentes</div>
+            
+            <div class="summary-cards">
+                <div class="card animate-in" style="animation-delay: 0.1s;">
+                    <div class="card-title">Rente de Base (Brut)</div>
+                    <div class="card-value" id="out_base_pension">$0</div>
+                </div>
+                <div class="card animate-in" style="animation-delay: 0.2s;">
+                    <div class="card-title">Statut Pénalité</div>
+                    <div class="card-value danger" id="out_penalty">Aucune</div>
+                </div>
+                <div class="card animate-in" style="animation-delay: 0.3s;">
+                    <div class="card-title">Éligibilité Ponts</div>
+                    <div class="card-value" style="font-size: 1.1rem; color: #a78bfa;" id="out_bridges">Calcul en cours...</div>
+                </div>
+            </div>
+
+            <h3 style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase;">Projection Mensuelle par Période</h3>
+            
+            <div class="timeline-grid" id="timeline_grid_container">
+                <!-- Phases generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONSTANTES = {
+            AGE_NORMAL_RETRAITE: 65,
+            TAUX_PENALITE_MENSUELLE: 0.0025,
+            MONTANT_PONT_SV_PAR_ANNEE: 21.50,
+            TAUX_PONT_RRQ: 0.70
+        };
+
+        function formatCurrency(amount) {
+            return new Intl.NumberFormat('fr-CA', { style: 'currency', currency: 'CAD' }).format(amount);
+        }
+
+        function toggleInputs() {
+            document.getElementById('rrq_input_container').style.display = document.getElementById('chk_rrq_60').checked ? 'block' : 'none';
+            document.getElementById('sv_input_container').style.display = document.getElementById('chk_sv_65').checked ? 'block' : 'none';
+            document.getElementById('reer_input_container').style.display = document.getElementById('chk_reer').checked ? 'block' : 'none';
+            toggleReerStrategy();
+            calculate();
+        }
+
+        function toggleReerStrategy() {
+            const strategy = document.getElementById('sel_reer_strategy').value;
+            document.getElementById('reer_strategy_epuisement').style.display = strategy === 'epuisement' ? 'block' : 'none';
+            document.getElementById('reer_strategy_fixe').style.display = strategy === 'fixe' ? 'block' : 'none';
+            calculate();
+        }
+
+        function updateRRQPercent() {
+            const age = parseFloat(document.getElementById('in_rrq_age').value) || 60;
+            let percent = 100;
+            if (age < 65) {
+                percent = 100 - ((65 - age) * 7.2);
+            } else if (age > 65) {
+                percent = 100 + ((age - 65) * 8.4);
+            }
+            if (percent < 0) percent = 0;
+            document.getElementById('in_rrq_percent').value = percent.toFixed(1);
+            calculate();
+        }
+
+        function updateSVPercent() {
+            const age = parseFloat(document.getElementById('in_sv_age').value) || 65;
+            let percent = 100;
+            if (age > 65) {
+                percent = 100 + ((age - 65) * 7.2); // 0.6% per month = 7.2% per year
+                if (percent > 136) percent = 136; // Max 36% at age 70
+            }
+            document.getElementById('in_sv_percent').value = percent.toFixed(1);
+            calculate();
+        }
+
+        function calculate() {
+            try {
+            // 1. Récupération des entrées
+            const ageYears = parseInt(document.getElementById('in_age_years').value);
+            const ageMonths = parseInt(document.getElementById('in_age_months').value);
+            const service = parseFloat(document.getElementById('in_service').value);
+            const serviceReconnu = parseFloat(document.getElementById('in_service_reconnu').value);
+            const baseRate = parseFloat(document.getElementById('in_base_rate').value);
+            const taxRate = parseFloat(document.getElementById('in_tax_rate').value) / 100;
+            const rrqMax = parseFloat(document.getElementById('in_rrq_max').value);
+
+            // Options Gouvernementales
+            let askRRQ = document.getElementById('chk_rrq_60').checked;
+            let rrqAge = parseFloat(document.getElementById('in_rrq_age').value) || 60;
+            const rrq65Estim = parseFloat(document.getElementById('in_rrq_65_estim').value) || 0;
+            let rrqPercent = parseFloat(document.getElementById('in_rrq_percent').value) / 100 || 0;
+            
+            let askSV = document.getElementById('chk_sv_65').checked;
+            const svBaseAmount = parseFloat(document.getElementById('in_sv_amount').value) || 0;
+            let svPercent = parseFloat(document.getElementById('in_sv_percent').value) / 100 || 1;
+            let svAge = parseFloat(document.getElementById('in_sv_age').value) || 65;
+
+            // Règle automatique : si non réclamé, versement automatique aux âges maximaux
+            if (!askRRQ) {
+                askRRQ = true;
+                rrqAge = 72;
+                rrqPercent = 1 + ((72 - 65) * 0.084); // 158.8%
+            }
+            if (!askSV) {
+                askSV = true;
+                svAge = 70;
+                svPercent = 1.36; // 136%
+            }
+
+            // Options REER
+            const askREER = document.getElementById('chk_reer').checked;
+            const reerCapital = parseFloat(document.getElementById('in_reer_capital').value) || 0;
+            const reerReturn = parseFloat(document.getElementById('in_reer_return').value) / 100 || 0;
+            const reerStrategy = document.getElementById('sel_reer_strategy').value;
+            const reerTargetAge = parseFloat(document.getElementById('in_reer_target_age').value) || 85;
+            const reerFixedAmountAnnual = parseFloat(document.getElementById('in_reer_fixed_amount').value) || 0;
+
+            const totalAgeInMonths = (ageYears * 12) + ageMonths;
+            const targetAgeInMonths = CONSTANTES.AGE_NORMAL_RETRAITE * 12;
+            const currentAgeDecimal = ageYears + (ageMonths / 12);
+
+            // Calcul REER
+            let reerMonthlyWithdrawal = 0;
+            let reerExhaustAge = Infinity;
+
+            if (askREER && reerCapital > 0) {
+                const rMonthly = Math.pow(1 + reerReturn, 1/12) - 1; // Taux mensuel effectif
+                
+                if (reerStrategy === 'epuisement') {
+                    if (reerTargetAge > currentAgeDecimal) {
+                        const nMonths = (reerTargetAge - currentAgeDecimal) * 12;
+                        if (rMonthly > 0) {
+                            reerMonthlyWithdrawal = (reerCapital * rMonthly) / (1 - Math.pow(1 + rMonthly, -nMonths));
+                        } else {
+                            reerMonthlyWithdrawal = reerCapital / nMonths;
+                        }
+                        reerExhaustAge = reerTargetAge;
+                    }
+                } else if (reerStrategy === 'fixe') {
+                    reerMonthlyWithdrawal = reerFixedAmountAnnual / 12;
+                    if (reerMonthlyWithdrawal > 0) {
+                        if (rMonthly > 0) {
+                            const maxSustainable = reerCapital * rMonthly;
+                            if (reerMonthlyWithdrawal > maxSustainable) {
+                                const nMonths = -Math.log(1 - (reerCapital * rMonthly / reerMonthlyWithdrawal)) / Math.log(1 + rMonthly);
+                                reerExhaustAge = currentAgeDecimal + (nMonths / 12);
+                            }
+                        } else {
+                            const nMonths = reerCapital / reerMonthlyWithdrawal;
+                            reerExhaustAge = currentAgeDecimal + (nMonths / 12);
+                        }
+                    }
+                }
+            }
+
+            // 2. Calcul de la rente de base et Pénalité
+            let basePensionMensuelle = serviceReconnu * baseRate;
+            let penaltyPercent = 0;
+            let hasPenalty = false;
+
+            let isUnreduced = false;
+            if (ageYears >= CONSTANTES.AGE_NORMAL_RETRAITE) {
+                isUnreduced = true;
+            } else if (ageYears >= 60 && service >= 20) {
+                isUnreduced = true;
+            } else if (ageYears >= 58 && service >= 32) {
+                isUnreduced = true;
+            }
+
+            if (!isUnreduced) {
+                const monthsEarly = targetAgeInMonths - totalAgeInMonths; // Calcul depuis 65 ans
+                if (monthsEarly > 0) {
+                    penaltyPercent = monthsEarly * CONSTANTES.TAUX_PENALITE_MENSUELLE;
+                    if (penaltyPercent > 1) penaltyPercent = 1; 
+                    
+                    basePensionMensuelle = basePensionMensuelle * (1 - penaltyPercent);
+                    hasPenalty = true;
+                }
+            }
+
+            // 3. Évaluation des Ponts (Règles d'affaires)
+            let isEligibleSV = false;
+            let isEligibleRRQ = false;
+            let bridgeSVAmt = 0;
+            let bridgeRRQAmt = 0;
+
+            if (ageYears >= 58 && service >= 32) {
+                isEligibleSV = true;
+                if (ageYears < 60) {
+                    isEligibleRRQ = true;
+                }
+            } else if (ageYears >= 60 && service >= 20) {
+                isEligibleSV = true;
+            }
+
+            if (isEligibleSV) bridgeSVAmt = CONSTANTES.MONTANT_PONT_SV_PAR_ANNEE * serviceReconnu;
+            if (isEligibleRRQ) bridgeRRQAmt = rrqMax * CONSTANTES.TAUX_PONT_RRQ;
+
+            // 4. Sommaire
+            document.getElementById('out_base_pension').innerText = formatCurrency(basePensionMensuelle);
+            
+            const penaltyEl = document.getElementById('out_penalty');
+            if (hasPenalty) {
+                penaltyEl.innerText = '-' + (penaltyPercent * 100).toFixed(1) + '%';
+                penaltyEl.style.color = 'var(--accent-danger)';
+            } else {
+                penaltyEl.innerText = 'Aucune';
+                penaltyEl.style.color = 'var(--accent-success)';
+            }
+
+            let bridgeText = [];
+            if (isEligibleSV) bridgeText.push('Pont SV');
+            if (isEligibleRRQ) bridgeText.push('Pont RRQ');
+            document.getElementById('out_bridges').innerText = bridgeText.length > 0 ? bridgeText.join(' + ') : 'Aucun pont';
+
+            // Montants Gouvernementaux optionnels
+            const rrqGovtMensuel = askRRQ ? (rrq65Estim * rrqPercent) : 0;
+            const svGovtMensuel = askSV ? (svBaseAmount * svPercent) : 0;
+
+            // 5. Génération Dynamique du Timeline
+            const timelineContainer = document.getElementById('timeline_grid_container');
+            timelineContainer.innerHTML = '';
+            
+            // Collecte des jalons d'âge où les revenus changent
+            let milestones = [60, 65];
+            if (askRRQ && rrqAge !== 60 && rrqAge !== 65) milestones.push(rrqAge);
+            if (askSV && svAge !== 65) milestones.push(svAge);
+            if (askREER && reerExhaustAge !== Infinity && reerExhaustAge > currentAgeDecimal) milestones.push(reerExhaustAge);
+            
+            // Supprimer les doublons et trier
+            milestones = [...new Set(milestones)].sort((a, b) => a - b);
+            
+            let intervals = [];
+            let prev = 0;
+            for (let i = 0; i < milestones.length; i++) {
+                intervals.push({ originalStart: prev, start: prev, end: milestones[i] });
+                prev = milestones[i];
+            }
+            intervals.push({ originalStart: prev, start: prev, end: Infinity });
+            
+            // Filtrer pour ne commencer qu'à l'âge actuel
+            intervals = intervals.filter(interval => interval.end > currentAgeDecimal);
+            
+            if (intervals.length > 0) {
+                if (currentAgeDecimal > intervals[0].start) {
+                    intervals[0].start = currentAgeDecimal;
+                }
+            }
+            
+            let phaseNumber = 1;
+            
+            intervals.forEach((interval, index) => {
+                const isInf = interval.end === Infinity;
+                
+                // Étiquette de Phase (basée sur la structure originale)
+                let phaseLabel = `Phase ${phaseNumber}`;
+                if (interval.originalStart === 0) {
+                    phaseLabel = `Phase 1`;
+                    phaseNumber++;
+                } else if (interval.originalStart >= 60 && interval.originalStart < 65) {
+                    const p2Count = intervals.filter(i => i.originalStart >= 60 && i.end <= 65).length;
+                    if (p2Count > 1) {
+                        const idx = intervals.filter(i => i.originalStart >= 60 && i.end <= 65).indexOf(interval);
+                        phaseLabel = `Phase 2${String.fromCharCode(65 + idx)}`;
+                    } else {
+                        phaseLabel = `Phase 2`;
+                    }
+                    if (interval.end === 65) phaseNumber++;
+                } else if (interval.originalStart >= 65) {
+                    const p3Count = intervals.filter(i => i.originalStart >= 65).length;
+                    if (p3Count > 1) {
+                        const idx = intervals.filter(i => i.originalStart >= 65).indexOf(interval);
+                        phaseLabel = `Phase 3${String.fromCharCode(65 + idx)}`;
+                    } else {
+                        phaseLabel = `Phase 3`;
+                    }
+                }
+                
+                let title = '';
+                const formatAge = (age) => age === Math.floor(age) ? age : age.toFixed(1).replace('.', ',');
+                
+                if (index === 0) {
+                    if (isInf) title = `Maintenant (${formatAge(interval.start)} ans) et +`;
+                    else title = `Maintenant à ${formatAge(interval.end)} ans`;
+                } else {
+                    if (isInf) title = `${formatAge(interval.start)} ans et +`;
+                    else title = `De ${formatAge(interval.start)} à ${formatAge(interval.end)} ans`;
+                }
+                
+                let showSVBridge = false;
+                let showRRQBridge = false;
+                let showSVGovt = false;
+                let showRRQGovt = false;
+                let showREER = false;
+                
+                if (interval.start < 65) {
+                    if (isEligibleSV) showSVBridge = true;
+                    if (isEligibleRRQ && interval.start < 60) showRRQBridge = true;
+                }
+                
+                if (askRRQ && interval.start >= rrqAge) showRRQGovt = true;
+                if (askSV && interval.start >= svAge) showSVGovt = true;
+                if (askREER && interval.start < reerExhaustAge) showREER = true;
+                
+                let p_sv_bridge = showSVBridge ? bridgeSVAmt : 0;
+                let p_rrq_bridge = showRRQBridge ? bridgeRRQAmt : 0;
+                let p_sv_govt = showSVGovt ? svGovtMensuel : 0;
+                let p_rrq_govt = showRRQGovt ? rrqGovtMensuel : 0;
+                let p_reer = showREER ? reerMonthlyWithdrawal : 0;
+                
+                let p_brut = basePensionMensuelle + p_sv_bridge + p_rrq_bridge + p_sv_govt + p_rrq_govt + p_reer;
+                let p_net = p_brut * (1 - taxRate);
+                
+                let isActive = (index === 0);
+                
+                let html = `
+                <div class="timeline-phase animate-in ${isActive ? 'active-phase' : ''}" style="animation-delay: ${0.4 + (index*0.05)}s;">
+                    <div class="phase-title"><span>${title}</span> <span class="phase-badge">${phaseLabel}</span></div>
+                    <ul class="breakdown-list">
+                        <li class="breakdown-item"><span>Rente de base</span> <span>${formatCurrency(basePensionMensuelle)}</span></li>
+                `;
+                
+                if (interval.start < 65) {
+                    html += `<li class="breakdown-item" style="opacity: ${showSVBridge ? '1' : '0.3'}"><span>Pont SV</span> <span>${formatCurrency(p_sv_bridge)}</span></li>`;
+                    if (interval.start < 60) {
+                        html += `<li class="breakdown-item" style="opacity: ${showRRQBridge ? '1' : '0.3'}"><span>Pont RRQ (70%)</span> <span>${formatCurrency(p_rrq_bridge)}</span></li>`;
+                    }
+                }
+                
+                if (interval.start >= 60 && askRRQ && showRRQGovt) {
+                    html += `<li class="breakdown-item govt-income"><span>RRQ Gouv.</span> <span>${formatCurrency(p_rrq_govt)}</span></li>`;
+                }
+                
+                if (interval.start >= 65 && askSV && showSVGovt) {
+                    html += `<li class="breakdown-item govt-income" style="color:#f59e0b;"><span>SV Gouv.</span> <span>${formatCurrency(p_sv_govt)}</span></li>`;
+                }
+                
+                if (askREER && showREER) {
+                    html += `<li class="breakdown-item" style="color:#10b981;"><span>Décaissement REER</span> <span>${formatCurrency(p_reer)}</span></li>`;
+                }
+                
+                if (interval.start >= 65 && !showRRQGovt && !showSVGovt && !showREER) {
+                    html += `<li class="breakdown-item" style="color: var(--text-muted); font-style: italic; border: none;"><span>Fin des ponts...</span></li>`;
+                }
+                
+                html += `
+                    </ul>
+                    <div class="phase-total"><span>Total Brut</span> <span>${formatCurrency(p_brut)}</span></div>
+                    <div class="phase-net"><span>Total Net</span> <span>${formatCurrency(p_net)}</span></div>
+                </div>
+                `;
+                
+                timelineContainer.innerHTML += html;
+            });
+            
+            if (window.innerWidth > 950) {
+                timelineContainer.style.gridTemplateColumns = `repeat(${Math.min(intervals.length, 4)}, 1fr)`;
+            }
+            } catch (err) {
+                document.getElementById('out_bridges').innerText = 'Erreur: ' + err.message;
+                document.getElementById('out_bridges').style.color = 'red';
+                console.error(err);
+            }
+        }
+
+        window.onload = () => {
+            toggleInputs();
+            calculate();
+        };
+    </script>
+</body>
+</html>
