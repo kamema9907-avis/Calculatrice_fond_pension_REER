@@ -397,6 +397,44 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- AUTRES PLACEMENTS -->
+                <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--panel-border);">
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">
+                        Autres Placements (Imposables)
+                    </label>
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="chk_autres" onchange="toggleInputs()"> 
+                        Intégrer d'autres placements
+                    </label>
+                    <div id="autres_input_container" style="display: none; margin-top: 6px; margin-left: 24px;">
+                        <div class="input-row" style="margin-bottom: 6px;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px;">Capital initial ($)</label>
+                                <input type="number" id="in_autres_capital" class="form-control" value="25000" min="0" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px;">Rendement (%)</label>
+                                <input type="number" id="in_autres_return" class="form-control" value="4.0" min="0" step="0.1" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Stratégie de décaissement</label>
+                            <select id="sel_autres_strategy" class="form-control" style="padding: 4px 8px; font-size:0.85rem;" onchange="toggleAutresStrategy()">
+                                <option value="epuisement">Épuiser le capital à un âge précis</option>
+                                <option value="fixe">Retrait d'un montant fixe</option>
+                            </select>
+                        </div>
+                        <div id="autres_strategy_epuisement" style="margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Âge d'épuisement visé</label>
+                            <input type="number" id="in_autres_target_age" class="form-control" value="85" min="60" max="110" step="1" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                        </div>
+                        <div id="autres_strategy_fixe" style="display: none; margin-bottom: 6px;">
+                            <label style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 2px; display:block;">Montant de retrait annuel ($)</label>
+                            <input type="number" id="in_autres_fixed_amount" class="form-control" value="3000" min="0" step="100" style="padding: 4px 8px; font-size:0.85rem;" oninput="calculate()">
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <button class="btn-calculate" onclick="calculate()" style="margin-top: 16px;">Calculer les Rentes</button>
@@ -446,8 +484,10 @@
             document.getElementById('sv_input_container').style.display = document.getElementById('chk_sv_65').checked ? 'block' : 'none';
             document.getElementById('reer_input_container').style.display = document.getElementById('chk_reer').checked ? 'block' : 'none';
             document.getElementById('celi_input_container').style.display = document.getElementById('chk_celi').checked ? 'block' : 'none';
+            document.getElementById('autres_input_container').style.display = document.getElementById('chk_autres').checked ? 'block' : 'none';
             toggleReerStrategy();
             toggleCeliStrategy();
+            toggleAutresStrategy();
             calculate();
         }
 
@@ -462,6 +502,13 @@
             const strategy = document.getElementById('sel_celi_strategy').value;
             document.getElementById('celi_strategy_epuisement').style.display = strategy === 'epuisement' ? 'block' : 'none';
             document.getElementById('celi_strategy_fixe').style.display = strategy === 'fixe' ? 'block' : 'none';
+            calculate();
+        }
+
+        function toggleAutresStrategy() {
+            const strategy = document.getElementById('sel_autres_strategy').value;
+            document.getElementById('autres_strategy_epuisement').style.display = strategy === 'epuisement' ? 'block' : 'none';
+            document.getElementById('autres_strategy_fixe').style.display = strategy === 'fixe' ? 'block' : 'none';
             calculate();
         }
 
@@ -539,6 +586,14 @@
             const celiTargetAge = parseFloat(document.getElementById('in_celi_target_age').value) || 85;
             const celiFixedAmountAnnual = parseFloat(document.getElementById('in_celi_fixed_amount').value) || 0;
 
+            // Options Autres Placements
+            const askAutres = document.getElementById('chk_autres').checked;
+            const autresCapital = parseFloat(document.getElementById('in_autres_capital').value) || 0;
+            const autresReturn = parseFloat(document.getElementById('in_autres_return').value) / 100 || 0;
+            const autresStrategy = document.getElementById('sel_autres_strategy').value;
+            const autresTargetAge = parseFloat(document.getElementById('in_autres_target_age').value) || 85;
+            const autresFixedAmountAnnual = parseFloat(document.getElementById('in_autres_fixed_amount').value) || 0;
+
             const totalAgeInMonths = (ageYears * 12) + ageMonths;
             const targetAgeInMonths = CONSTANTES.AGE_NORMAL_RETRAITE * 12;
             const currentAgeDecimal = ageYears + (ageMonths / 12);
@@ -606,6 +661,40 @@
                         } else {
                             const nMonths = celiCapital / celiMonthlyWithdrawal;
                             celiExhaustAge = currentAgeDecimal + (nMonths / 12);
+                        }
+                    }
+                }
+            }
+
+            // Calcul Autres Placements
+            let autresMonthlyWithdrawal = 0;
+            let autresExhaustAge = Infinity;
+
+            if (askAutres && autresCapital > 0) {
+                const rMonthlyAutres = Math.pow(1 + autresReturn, 1/12) - 1;
+                
+                if (autresStrategy === 'epuisement') {
+                    if (autresTargetAge > currentAgeDecimal) {
+                        const nMonths = (autresTargetAge - currentAgeDecimal) * 12;
+                        if (rMonthlyAutres > 0) {
+                            autresMonthlyWithdrawal = (autresCapital * rMonthlyAutres) / (1 - Math.pow(1 + rMonthlyAutres, -nMonths));
+                        } else {
+                            autresMonthlyWithdrawal = autresCapital / nMonths;
+                        }
+                        autresExhaustAge = autresTargetAge;
+                    }
+                } else if (autresStrategy === 'fixe') {
+                    autresMonthlyWithdrawal = autresFixedAmountAnnual / 12;
+                    if (autresMonthlyWithdrawal > 0) {
+                        if (rMonthlyAutres > 0) {
+                            const maxSustainable = autresCapital * rMonthlyAutres;
+                            if (autresMonthlyWithdrawal > maxSustainable) {
+                                const nMonths = -Math.log(1 - (autresCapital * rMonthlyAutres / autresMonthlyWithdrawal)) / Math.log(1 + rMonthlyAutres);
+                                autresExhaustAge = currentAgeDecimal + (nMonths / 12);
+                            }
+                        } else {
+                            const nMonths = autresCapital / autresMonthlyWithdrawal;
+                            autresExhaustAge = currentAgeDecimal + (nMonths / 12);
                         }
                     }
                 }
@@ -685,6 +774,7 @@
             if (askSV && svAge !== 65) milestones.push(svAge);
             if (askREER && reerExhaustAge !== Infinity && reerExhaustAge > currentAgeDecimal) milestones.push(reerExhaustAge);
             if (askCELI && celiExhaustAge !== Infinity && celiExhaustAge > currentAgeDecimal) milestones.push(celiExhaustAge);
+            if (askAutres && autresExhaustAge !== Infinity && autresExhaustAge > currentAgeDecimal) milestones.push(autresExhaustAge);
             
             // Supprimer les doublons et trier
             milestones = [...new Set(milestones)].sort((a, b) => a - b);
@@ -752,6 +842,7 @@
                 let showRRQGovt = false;
                 let showREER = false;
                 let showCELI = false;
+                let showAutres = false;
                 
                 if (interval.start < 65) {
                     if (isEligibleSV) showSVBridge = true;
@@ -762,6 +853,7 @@
                 if (askSV && interval.start >= svAge) showSVGovt = true;
                 if (askREER && interval.start < reerExhaustAge) showREER = true;
                 if (askCELI && interval.start < celiExhaustAge) showCELI = true;
+                if (askAutres && interval.start < autresExhaustAge) showAutres = true;
                 
                 let p_sv_bridge = showSVBridge ? bridgeSVAmt : 0;
                 let p_rrq_bridge = showRRQBridge ? bridgeRRQAmt : 0;
@@ -769,8 +861,9 @@
                 let p_rrq_govt = showRRQGovt ? rrqGovtMensuel : 0;
                 let p_reer = showREER ? reerMonthlyWithdrawal : 0;
                 let p_celi = showCELI ? celiMonthlyWithdrawal : 0;
+                let p_autres = showAutres ? autresMonthlyWithdrawal : 0;
                 
-                let p_brut = basePensionMensuelle + p_sv_bridge + p_rrq_bridge + p_sv_govt + p_rrq_govt + p_reer;
+                let p_brut = basePensionMensuelle + p_sv_bridge + p_rrq_bridge + p_sv_govt + p_rrq_govt + p_reer + p_autres;
                 let p_net = (p_brut * (1 - taxRate)) + p_celi;
                 
                 let isActive = (index === 0);
@@ -804,8 +897,12 @@
                 if (askCELI && showCELI) {
                     html += `<li class="breakdown-item" style="color:#0ea5e9;"><span>Décaissement CELI (Non-imposable)</span> <span>${formatCurrency(p_celi)}</span></li>`;
                 }
+
+                if (askAutres && showAutres) {
+                    html += `<li class="breakdown-item" style="color:#d946ef;"><span>Autres Placements</span> <span>${formatCurrency(p_autres)}</span></li>`;
+                }
                 
-                if (interval.start >= 65 && !showRRQGovt && !showSVGovt && !showREER && !showCELI) {
+                if (interval.start >= 65 && !showRRQGovt && !showSVGovt && !showREER && !showCELI && !showAutres) {
                     html += `<li class="breakdown-item" style="color: var(--text-muted); font-style: italic; border: none;"><span>Fin des ponts...</span></li>`;
                 }
                 
